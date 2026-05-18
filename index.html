@@ -1,0 +1,2368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="application-name" content="NEXGX Browser">
+<meta name="msapplication-tooltip" content="NEXGX — Tu browser gaming">
+<title>NEXGX — Browser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Oxanium:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   VARIABLES & RESET
+═══════════════════════════════════════════ */
+:root {
+  --red:      #e8001e;
+  --red2:     #ff3355;
+  --red-dim:  rgba(232,0,30,0.10);
+  --red-glow: rgba(232,0,30,0.25);
+  --bg:       #09060a;
+  --bg2:      #0f0810;
+  --bg3:      #160d17;
+  --bg4:      #1d1020;
+  --panel:    rgba(10,6,11,0.97);
+  --border:   rgba(232,0,30,0.16);
+  --border2:  rgba(232,0,30,0.45);
+  --text:     #f5dde0;
+  --text2:    #9a5060;
+  --text3:    #4a2030;
+  --font-d:   'Oxanium', sans-serif;
+  --font-m:   'Share Tech Mono', monospace;
+  --font-b:   'Space Grotesk', sans-serif;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-b);
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+/* ═══════════════════════════════════════════
+   BACKGROUND FX
+═══════════════════════════════════════════ */
+#bg-layer {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+}
+.bg-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(232,0,30,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(232,0,30,0.05) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+.bg-scanlines {
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.08) 2px,
+    rgba(0,0,0,0.08) 4px
+  );
+}
+.bg-vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.75) 100%);
+}
+.glow-tl {
+  position: absolute; width: 700px; height: 500px; top: -150px; left: -150px;
+  background: radial-gradient(ellipse, rgba(232,0,30,0.07) 0%, transparent 70%);
+  animation: gshift 20s ease-in-out infinite alternate;
+}
+.glow-br {
+  position: absolute; width: 600px; height: 600px; bottom: -200px; right: -100px;
+  background: radial-gradient(ellipse, rgba(180,0,60,0.05) 0%, transparent 70%);
+  animation: gshift 25s ease-in-out infinite alternate-reverse;
+}
+@keyframes gshift {
+  from { transform: translate(0,0) scale(1); }
+  to   { transform: translate(40px,30px) scale(1.1); }
+}
+
+/* ═══════════════════════════════════════════
+   APP SHELL
+═══════════════════════════════════════════ */
+#app {
+  position: relative; z-index: 1;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ═══════════════════════════════════════════
+   TITLE BAR (draggable, custom)
+═══════════════════════════════════════════ */
+#titlebar {
+  -webkit-app-region: drag;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  background: rgba(8,4,5,0.95);
+  border-bottom: 1px solid var(--border);
+  padding: 0 12px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.tb-logo {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--font-d);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--red2);
+  text-transform: uppercase;
+}
+.tb-logo-mark {
+  width: 20px; height: 20px;
+  background: var(--red);
+  clip-path: polygon(20% 0%, 80% 0%, 100% 50%, 80% 100%, 20% 100%, 0% 50%);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 900; color: #fff;
+}
+.tb-spacer { flex: 1; }
+.tb-status {
+  -webkit-app-region: no-drag;
+  font-family: var(--font-m);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 2px;
+}
+.tb-controls {
+  -webkit-app-region: no-drag;
+  display: flex; gap: 0;
+}
+.tb-btn {
+  width: 40px; height: 36px;
+  background: transparent;
+  border: none;
+  color: var(--text2);
+  font-size: 14px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.tb-btn:hover { background: rgba(232,0,30,0.15); color: var(--red2); }
+.tb-btn.close:hover { background: var(--red); color: #fff; }
+
+/* ═══════════════════════════════════════════
+   ACCENT LINE
+═══════════════════════════════════════════ */
+.accent-bar {
+  height: 2px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    var(--red) 20%,
+    #ff4466 50%,
+    var(--red) 80%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: accentFlow 4s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes accentFlow {
+  0%   { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+/* ═══════════════════════════════════════════
+   MAIN LAYOUT
+═══════════════════════════════════════════ */
+#main-layout {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ═══════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════ */
+#sidebar {
+  width: 56px;
+  background: rgba(10,5,6,0.95);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.sb-btn {
+  width: 40px; height: 40px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text3);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  transition: all 0.15s;
+  position: relative;
+}
+.sb-btn:hover { background: var(--red-dim); border-color: var(--border); color: var(--text2); }
+.sb-btn.active { background: var(--red-dim); border-color: var(--border2); color: var(--red2); }
+.sb-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -1px; top: 20%; bottom: 20%;
+  width: 2px;
+  background: var(--red);
+  border-radius: 0 2px 2px 0;
+}
+.sb-sep { width: 30px; height: 1px; background: var(--border); margin: 4px 0; }
+.sb-spacer { flex: 1; }
+
+/* ═══════════════════════════════════════════
+   CONTENT PANELS
+═══════════════════════════════════════════ */
+#content {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+.panel {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  animation: panelIn 0.2s ease both;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.panel.active { display: flex; }
+@keyframes panelIn {
+  from { opacity: 0; transform: translateX(10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ── Scrollbar ── */
+.panel::-webkit-scrollbar { width: 4px; }
+.panel::-webkit-scrollbar-track { background: transparent; }
+.panel::-webkit-scrollbar-thumb { background: var(--red-dim); border-radius: 2px; }
+
+/* ═══════════════════════════════════════════
+   PESTAÑAS DEL NAVEGADOR
+═══════════════════════════════════════════ */
+#browser-tabs-bar {
+  display: flex; align-items: center;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  padding: 4px 8px 0; gap: 4px; flex-shrink: 0;
+  overflow-x: auto; overflow-y: hidden; min-height: 34px;
+}
+#browser-tabs-bar::-webkit-scrollbar { height: 2px; }
+#browser-tabs-bar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 1px; }
+.btab {
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 10px; height: 26px;
+  border-radius: 5px 5px 0 0;
+  background: var(--bg3); border: 1px solid var(--border); border-bottom: none;
+  font-family: var(--font-m); font-size: 10px; color: var(--text3);
+  cursor: pointer; white-space: nowrap; max-width: 160px;
+  transition: all 0.15s; flex-shrink: 0; position: relative;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.btab:hover { background: var(--bg4); color: var(--text2); }
+.btab.active { background: var(--bg4); color: var(--text); border-color: var(--border2); }
+.btab.active::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 1px; background: var(--bg4); }
+.btab-favicon { width: 12px; height: 12px; flex-shrink: 0; }
+.btab-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100px; }
+.btab-close {
+  width: 14px; height: 14px; border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; color: var(--text3); flex-shrink: 0;
+  transition: all 0.1s; line-height: 1;
+}
+.btab-close:hover { background: rgba(255,50,50,0.3); color: #ff6060; }
+.btab-new {
+  width: 26px; height: 26px; flex-shrink: 0;
+  background: transparent; border: 1px solid var(--border);
+  border-radius: 5px; color: var(--text3); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; transition: all 0.15s; margin-left: 2px;
+}
+.btab-new:hover { border-color: var(--border2); color: var(--red2); background: var(--red-dim); }
+
+/* ═══════════════════════════════════════════
+   GX CONTROL WIDGET (home)
+═══════════════════════════════════════════ */
+#gx-control {
+  width: 100%; max-width: 700px;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px 20px;
+}
+.gx-title {
+  font-family: var(--font-m); font-size: 10px; color: var(--red);
+  letter-spacing: 3px; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+.gx-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.gx-gauges { display: flex; gap: 16px; flex-wrap: wrap; }
+.gx-gauge { flex: 1; min-width: 100px; text-align: center; }
+.gx-ring-wrap {
+  position: relative; width: 80px; height: 80px; margin: 0 auto 8px;
+}
+.gx-ring-wrap canvas { position: absolute; top: 0; left: 0; }
+.gx-ring-val {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--font-d); font-size: 18px; font-weight: 700; color: var(--text);
+  line-height: 1;
+}
+.gx-ring-unit { font-size: 8px; color: var(--text3); letter-spacing: 1px; margin-top: 2px; }
+.gx-gauge-name { font-family: var(--font-m); font-size: 10px; color: var(--text3); letter-spacing: 2px; }
+
+/* ═══════════════════════════════════════════
+   DÓLAR & CRIPTO PANEL
+═══════════════════════════════════════════ */
+#panel-mercados { padding: 24px; gap: 16px; }
+.mercados-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap: 10px; max-width: 800px; }
+.mcard {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 16px;
+  transition: border-color 0.2s;
+}
+.mcard:hover { border-color: var(--border2); }
+.mcard-label { font-family: var(--font-m); font-size: 10px; color: var(--text3); letter-spacing: 2px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.mcard-val { font-family: var(--font-d); font-size: 22px; font-weight: 700; color: var(--text); }
+.mcard-sub { font-size: 11px; color: var(--text2); margin-top: 3px; }
+.mcard-change { font-family: var(--font-m); font-size: 11px; margin-top: 4px; }
+.mcard-change.up { color: #00ff88; }
+.mcard-change.down { color: #ff4466; }
+.mercados-refresh {
+  background: var(--red-dim); border: 1px solid var(--border2);
+  border-radius: 6px; color: var(--red2); font-family: var(--font-d);
+  font-size: 12px; font-weight: 600; letter-spacing: 2px;
+  padding: 10px 20px; cursor: pointer; transition: background 0.15s; align-self: flex-start;
+}
+.mercados-refresh:hover { background: var(--red); color: #000; }
+
+/* ═══════════════════════════════════════════
+   PRODUCTIVIDAD PANEL
+═══════════════════════════════════════════ */
+#panel-productividad { padding: 24px; gap: 20px; }
+.prod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 800px; }
+@media (max-width: 700px) { .prod-grid { grid-template-columns: 1fr; } }
+.prod-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+.prod-card-title { font-family: var(--font-m); font-size: 10px; color: var(--red); letter-spacing: 3px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+.prod-card-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* Pomodoro */
+#pomo-display { font-family: var(--font-d); font-size: 52px; font-weight: 700; color: var(--text); text-align: center; letter-spacing: -2px; line-height: 1; margin-bottom: 6px; }
+#pomo-mode { font-family: var(--font-m); font-size: 10px; color: var(--red); letter-spacing: 3px; text-align: center; margin-bottom: 14px; }
+.pomo-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.pomo-btn {
+  background: var(--bg4); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--text2); font-family: var(--font-d);
+  font-size: 11px; font-weight: 600; letter-spacing: 1px;
+  padding: 8px 14px; cursor: pointer; transition: all 0.15s;
+}
+.pomo-btn:hover { border-color: var(--border2); color: var(--red2); }
+.pomo-btn.primary { background: var(--red); border-color: var(--red); color: #000; }
+.pomo-btn.primary:hover { background: var(--red2); }
+#pomo-progress-wrap { margin-top: 12px; background: var(--bg4); border-radius: 3px; height: 4px; overflow: hidden; }
+#pomo-progress-fill { height: 100%; background: var(--red); transition: width 1s linear; box-shadow: 0 0 8px var(--red-glow); }
+
+/* Calculadora */
+#calc-display {
+  background: #000;
+  border: 1px solid var(--border2);
+  border-radius: 8px 8px 0 0;
+  padding: 14px 16px 10px;
+  font-family: var(--font-d);
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: right;
+  letter-spacing: -1px;
+  min-height: 62px;
+  word-break: break-all;
+  line-height: 1;
+  text-shadow: 0 0 20px var(--red-glow);
+}
+#calc-expr {
+  background: #000;
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  font-family: var(--font-m);
+  font-size: 11px;
+  color: var(--text2);
+  text-align: right;
+  padding: 4px 16px 8px;
+  margin-bottom: 10px;
+  min-height: 22px;
+}
+.calc-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; }
+.calc-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--font-d);
+  font-size: 16px;
+  font-weight: 600;
+  padding: 13px 4px;
+  cursor: pointer;
+  transition: all 0.1s;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.calc-btn::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: rgba(255,255,255,0.04);
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.calc-btn:hover::after { opacity: 1; }
+.calc-btn:hover { border-color: var(--border2); }
+.calc-btn:active { transform: scale(0.92); background: var(--bg4); }
+.calc-btn.fn { background: var(--bg4); color: var(--text2); font-size: 13px; }
+.calc-btn.op { background: rgba(232,0,30,0.12); color: var(--red2); border-color: rgba(232,0,30,0.3); }
+.calc-btn.op:hover { background: rgba(232,0,30,0.22); }
+.calc-btn.eq { background: var(--red); border-color: var(--red); color: #fff; font-size: 20px; box-shadow: 0 0 16px var(--red-glow); }
+.calc-btn.eq:hover { background: var(--red2); }
+.calc-btn.span2 { grid-column: span 2; }
+#calc-history {
+  margin-top: 8px;
+  max-height: 70px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.calc-hist-item {
+  font-family: var(--font-m);
+  font-size: 10px;
+  color: var(--text3);
+  text-align: right;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 3px;
+  transition: all 0.1s;
+}
+.calc-hist-item:hover { color: var(--red2); background: var(--red-dim); }
+
+/* ═══════════════════════════════════════════
+   HOME PANEL
+═══════════════════════════════════════════ */
+#panel-home {
+  align-items: center;
+  justify-content: flex-start;
+  padding: 30px 24px 24px;
+  gap: 24px;
+}
+
+/* Clock */
+#clock-block { text-align: center; }
+#clock-display {
+  font-family: var(--font-d);
+  font-size: 88px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -4px;
+  color: var(--text);
+  text-shadow: 0 0 60px rgba(232,0,30,0.3), 0 0 120px rgba(232,0,30,0.1);
+  position: relative;
+}
+.c-colon {
+  color: var(--red);
+  animation: blink 1s step-end infinite;
+  display: inline-block;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.1} }
+#clock-secs {
+  font-family: var(--font-m);
+  font-size: 12px;
+  color: var(--red);
+  letter-spacing: 4px;
+  opacity: 0.6;
+  margin-top: -4px;
+}
+#clock-date {
+  font-size: 12px;
+  color: var(--text2);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-top: 6px;
+  font-weight: 300;
+}
+
+/* Search */
+#search-wrap { width: 100%; max-width: 640px; }
+.search-label {
+  font-family: var(--font-m);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+#search-bar {
+  display: flex;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+}
+#search-bar:focus-within {
+  box-shadow: 0 0 0 2px rgba(232,0,30,0.2), 0 0 30px rgba(232,0,30,0.08);
+}
+#engine-tag {
+  padding: 0 14px;
+  font-family: var(--font-d);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--red2);
+  letter-spacing: 2px;
+  border-right: 1px solid var(--border);
+  display: flex; align-items: center;
+  cursor: pointer;
+  transition: background 0.15s;
+  white-space: nowrap;
+  height: 46px;
+}
+#engine-tag:hover { background: var(--red-dim); }
+#search-input {
+  flex: 1;
+  background: transparent;
+  border: none; outline: none;
+  color: var(--text);
+  font-family: var(--font-b);
+  font-size: 15px;
+  padding: 0 16px;
+  height: 46px;
+}
+#search-input::placeholder { color: var(--text3); }
+#search-go {
+  background: var(--red);
+  border: none;
+  color: #fff;
+  font-family: var(--font-d);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 2px;
+  padding: 0 20px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+#search-go:hover { background: var(--red2); }
+
+/* Engine pills */
+#engine-pills {
+  display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap;
+}
+.epill {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text2);
+  font-family: var(--font-m);
+  font-size: 10px;
+  letter-spacing: 1px;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.epill:hover, .epill.on { border-color: var(--red); color: var(--red2); background: var(--red-dim); }
+
+/* Shortcuts */
+#shortcuts-wrap { width: 100%; max-width: 700px; }
+.section-label {
+  font-family: var(--font-m);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+#shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.shortcut {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 8px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  cursor: pointer;
+  transition: all 0.18s;
+  text-decoration: none;
+}
+.shortcut:hover {
+  background: var(--bg4);
+  border-color: var(--border2);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.4), 0 0 20px rgba(232,0,30,0.08);
+}
+.sc-ico {
+  width: 38px; height: 38px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.sc-name { font-size: 10px; color: var(--text2); text-align: center; font-weight: 400; }
+
+/* ═══════════════════════════════════════════
+   WEATHER PANEL
+═══════════════════════════════════════════ */
+#panel-weather { padding: 24px; gap: 16px; }
+.panel-title {
+  font-family: var(--font-d);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--red2);
+  display: flex; align-items: center; gap: 10px;
+}
+.panel-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+#weather-main {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  max-width: 600px;
+}
+.wt-icon { font-size: 72px; line-height: 1; filter: drop-shadow(0 0 20px rgba(232,0,30,0.3)); }
+.wt-city { font-family: var(--font-d); font-size: 22px; font-weight: 600; letter-spacing: 2px; color: var(--text); }
+.wt-temp { font-family: var(--font-d); font-size: 64px; font-weight: 700; line-height: 1; color: var(--red2); }
+.wt-desc { font-size: 13px; color: var(--text2); letter-spacing: 1px; margin-top: 2px; }
+
+#weather-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  max-width: 600px;
+}
+.wstat {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+.wstat-label { font-family: var(--font-m); font-size: 10px; color: var(--text3); letter-spacing: 2px; margin-bottom: 6px; }
+.wstat-val { font-family: var(--font-d); font-size: 22px; font-weight: 600; color: var(--text); }
+
+#weather-forecast { display: flex; gap: 10px; max-width: 600px; flex-wrap: wrap; }
+.wday {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 18px;
+  text-align: center;
+  flex: 1; min-width: 80px;
+}
+.wday-name { font-family: var(--font-m); font-size: 10px; color: var(--text3); letter-spacing: 2px; margin-bottom: 8px; }
+.wday-ico { font-size: 24px; margin-bottom: 6px; }
+.wday-temp { font-family: var(--font-d); font-size: 16px; color: var(--red2); }
+
+#weather-refresh {
+  background: var(--red-dim);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  color: var(--red2);
+  font-family: var(--font-d);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  padding: 10px 20px;
+  cursor: pointer;
+  transition: background 0.15s;
+  align-self: flex-start;
+}
+#weather-refresh:hover { background: var(--red); color: #fff; }
+
+/* ═══════════════════════════════════════════
+   NOTAS PANEL
+═══════════════════════════════════════════ */
+#panel-notes { padding: 24px; gap: 16px; }
+#notes-input-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 700px;
+}
+#note-title-input, #note-body-input {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-b);
+  outline: none;
+  transition: border-color 0.2s;
+  cursor: text;
+}
+#note-title-input:focus, #note-body-input:focus { border-color: var(--red); }
+#note-title-input {
+  font-family: var(--font-d);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  padding: 10px 14px;
+}
+#note-body-input {
+  font-size: 14px;
+  padding: 12px 14px;
+  height: 100px;
+  resize: vertical;
+  line-height: 1.6;
+}
+#note-body-input::placeholder, #note-title-input::placeholder { color: var(--text3); }
+#note-add-btn {
+  background: var(--red);
+  border: none;
+  border-radius: 6px;
+  color: #fff;
+  font-family: var(--font-d);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  padding: 10px 20px;
+  cursor: pointer;
+  align-self: flex-start;
+  transition: background 0.15s;
+}
+#note-add-btn:hover { background: var(--red2); }
+#notes-list { display: flex; flex-direction: column; gap: 8px; max-width: 700px; }
+.note-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  animation: noteIn 0.2s ease both;
+  position: relative;
+}
+@keyframes noteIn { from { opacity:0; transform: translateY(-6px); } to { opacity:1; transform: none; } }
+.note-card-title { font-family: var(--font-d); font-size: 15px; font-weight: 600; color: var(--red2); letter-spacing: 1px; }
+.note-card-body { font-size: 13px; color: var(--text2); line-height: 1.6; white-space: pre-wrap; }
+.note-card-time { font-family: var(--font-m); font-size: 10px; color: var(--text3); }
+.note-del {
+  position: absolute; top: 12px; right: 12px;
+  background: transparent; border: none; color: var(--text3);
+  font-size: 16px; cursor: pointer; transition: color 0.15s;
+  line-height: 1;
+}
+.note-del:hover { color: var(--red2); }
+#notes-empty { color: var(--text3); font-family: var(--font-m); font-size: 12px; letter-spacing: 2px; }
+
+/* ═══════════════════════════════════════════
+   TASKS PANEL
+═══════════════════════════════════════════ */
+#panel-tasks { padding: 24px; gap: 16px; }
+#task-add-row {
+  display: flex; gap: 8px; max-width: 700px;
+}
+#task-input {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-b);
+  font-size: 14px;
+  padding: 10px 14px;
+  outline: none;
+  cursor: text;
+  transition: border-color 0.2s;
+}
+#task-input:focus { border-color: var(--red); }
+#task-input::placeholder { color: var(--text3); }
+#task-add-btn {
+  background: var(--red);
+  border: none; border-radius: 6px;
+  color: #fff;
+  font-family: var(--font-d);
+  font-size: 13px; font-weight: 700; letter-spacing: 2px;
+  padding: 10px 18px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+#task-add-btn:hover { background: var(--red2); }
+
+.task-section-title {
+  font-family: var(--font-m); font-size: 10px;
+  color: var(--text3); letter-spacing: 3px; text-transform: uppercase;
+  margin-top: 8px;
+}
+#tasks-list { display: flex; flex-direction: column; gap: 6px; max-width: 700px; }
+.task-item {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex; align-items: center; gap: 12px;
+  animation: noteIn 0.2s ease both;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.task-item:hover { border-color: var(--border2); }
+.task-item.done { opacity: 0.45; }
+.task-cb {
+  width: 18px; height: 18px;
+  border: 1.5px solid var(--border2);
+  border-radius: 4px;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: var(--red2);
+  transition: all 0.15s;
+}
+.task-item.done .task-cb { background: var(--red-dim); border-color: var(--red); }
+.task-text { flex: 1; font-size: 14px; color: var(--text); }
+.task-item.done .task-text { text-decoration: line-through; color: var(--text3); }
+.task-del { background: transparent; border: none; color: var(--text3); font-size: 16px; cursor: pointer; transition: color 0.15s; }
+.task-del:hover { color: var(--red2); }
+
+#task-progress-bar {
+  max-width: 700px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  height: 6px;
+  overflow: hidden;
+}
+#task-progress-fill {
+  height: 100%;
+  background: var(--red);
+  transition: width 0.4s ease;
+  box-shadow: 0 0 10px var(--red-glow);
+}
+#task-progress-label {
+  font-family: var(--font-m); font-size: 11px; color: var(--text3); letter-spacing: 2px;
+}
+
+/* ═══════════════════════════════════════════
+   MUSIC PANEL
+═══════════════════════════════════════════ */
+#panel-music { padding: 24px; gap: 16px; }
+#music-player {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px;
+  max-width: 500px;
+}
+#music-cover {
+  width: 160px; height: 160px;
+  border-radius: 8px;
+  background: var(--bg4);
+  border: 1px solid var(--border);
+  margin: 0 auto 20px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 64px;
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow 0.3s;
+}
+#music-cover.playing {
+  box-shadow: 0 0 30px rgba(232,0,30,0.4);
+  animation: coverPulse 2s ease-in-out infinite alternate;
+}
+@keyframes coverPulse {
+  from { box-shadow: 0 0 20px rgba(232,0,30,0.3); }
+  to   { box-shadow: 0 0 50px rgba(232,0,30,0.6); }
+}
+#music-cover-eq {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 30px;
+  display: flex; align-items: flex-end; gap: 3px; padding: 0 8px 4px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+#music-cover.playing #music-cover-eq { opacity: 1; }
+.eq-bar {
+  flex: 1;
+  background: var(--red);
+  border-radius: 2px 2px 0 0;
+  min-height: 4px;
+}
+
+#music-title {
+  font-family: var(--font-d);
+  font-size: 20px; font-weight: 600; letter-spacing: 1px;
+  color: var(--text); text-align: center;
+}
+#music-artist { font-size: 13px; color: var(--text2); text-align: center; margin-top: 4px; }
+
+#music-progress-wrap { margin: 16px 0 4px; }
+#music-progress {
+  width: 100%; height: 4px;
+  background: var(--bg4);
+  border-radius: 2px;
+  position: relative;
+  cursor: pointer;
+}
+#music-progress-fill {
+  height: 100%;
+  background: var(--red);
+  border-radius: 2px;
+  width: 0%;
+  transition: width 1s linear;
+  box-shadow: 0 0 8px var(--red-glow);
+}
+.music-times { display: flex; justify-content: space-between; font-family: var(--font-m); font-size: 10px; color: var(--text3); }
+
+#music-controls {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  margin-top: 16px;
+}
+.mc-btn {
+  background: transparent; border: none;
+  color: var(--text2); font-size: 22px;
+  cursor: pointer; transition: color 0.15s, transform 0.1s;
+  display: flex; align-items: center;
+}
+.mc-btn:hover { color: var(--red2); }
+.mc-btn:active { transform: scale(0.9); }
+.mc-btn.play-btn {
+  width: 52px; height: 52px;
+  background: var(--red);
+  border-radius: 50%;
+  color: #fff; font-size: 22px;
+  box-shadow: 0 0 20px rgba(232,0,30,0.4);
+  transition: all 0.15s;
+}
+.mc-btn.play-btn:hover { background: var(--red2); box-shadow: 0 0 30px rgba(232,0,30,0.7); }
+
+#volume-row {
+  display: flex; align-items: center; gap: 10px; margin-top: 16px;
+}
+#vol-icon { font-size: 16px; color: var(--text3); }
+#volume-slider {
+  flex: 1;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 3px;
+  background: var(--bg4);
+  border-radius: 2px;
+  outline: none;
+}
+#volume-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: var(--red);
+  cursor: pointer;
+  box-shadow: 0 0 6px var(--red-glow);
+}
+
+#playlist { max-width: 500px; display: flex; flex-direction: column; gap: 6px; }
+.pl-item {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  display: flex; align-items: center; gap: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.pl-item:hover { border-color: var(--border2); }
+.pl-item.playing-now { border-color: var(--red); background: var(--red-dim); }
+.pl-num { font-family: var(--font-m); font-size: 11px; color: var(--text3); width: 18px; }
+.pl-info { flex: 1; }
+.pl-name { font-size: 13px; color: var(--text); }
+.pl-artist { font-size: 11px; color: var(--text2); }
+.pl-dur { font-family: var(--font-m); font-size: 11px; color: var(--text3); }
+
+/* ═══════════════════════════════════════════
+   BOTTOM STATUS BAR
+═══════════════════════════════════════════ */
+#statusbar {
+  height: 26px;
+  background: rgba(8,4,5,0.95);
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 14px; gap: 20px;
+  flex-shrink: 0;
+}
+.sb-item {
+  font-family: var(--font-m);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1.5px;
+  display: flex; align-items: center; gap: 5px;
+}
+.sb-dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: sbpulse 2s ease infinite;
+}
+@keyframes sbpulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.3;transform:scale(0.6)} }
+.sb-spacer { flex: 1; }
+.sb-version { color: var(--text3); font-family: var(--font-m); font-size: 10px; }
+
+/* ═══════════════════════════════════════════
+   SETTINGS PANEL
+═══════════════════════════════════════════ */
+#panel-settings { padding: 24px; gap: 20px; }
+.settings-section {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 10px; padding: 20px; max-width: 600px;
+}
+.settings-section-title {
+  font-family: var(--font-m); font-size: 10px; color: var(--red);
+  letter-spacing: 3px; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.settings-section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.theme-presets { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+.theme-preset {
+  border: 2px solid transparent; border-radius: 8px; padding: 10px 16px;
+  cursor: pointer; font-family: var(--font-d); font-size: 12px;
+  font-weight: 600; letter-spacing: 1px; transition: all 0.15s;
+}
+.theme-preset:hover { transform: translateY(-2px); }
+.theme-preset.active { border-color: #fff; }
+.color-row {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+}
+.color-row label { font-family: var(--font-m); font-size: 10px; color: var(--text3); letter-spacing: 2px; width: 140px; }
+.color-row input[type=color] {
+  width: 44px; height: 32px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg4); cursor: pointer; padding: 2px; outline: none;
+}
+.color-row input[type=range] { flex: 1; accent-color: var(--red); }
+.settings-apply {
+  background: var(--red); border: none; border-radius: 6px;
+  color: #fff; font-family: var(--font-d); font-size: 12px;
+  font-weight: 700; letter-spacing: 2px; padding: 10px 24px;
+  cursor: pointer; transition: opacity 0.15s; margin-top: 4px;
+}
+.settings-apply:hover { opacity: 0.85; }
+.settings-note { font-family: var(--font-m); font-size: 10px; color: var(--text3); letter-spacing: 1px; margin-top: 10px; }
+
+/* ═══════════════════════════════════════════
+   ANIMATIONS & UTILS
+═══════════════════════════════════════════ */
+textarea { resize: none; }
+</style>
+</head>
+<body>
+
+<!-- BG -->
+<div id="bg-layer">
+  <div class="bg-grid"></div>
+  <div class="bg-scanlines"></div>
+  <div class="bg-vignette"></div>
+  <div class="glow-tl"></div>
+  <div class="glow-br"></div>
+</div>
+
+<div id="app">
+
+  <!-- TITLEBAR -->
+  <div id="titlebar">
+    <div class="tb-logo">
+      <div class="tb-logo-mark" style="clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);background:linear-gradient(135deg,var(--red),#00cc66);">N</div>
+      NEX<span style="color:var(--red)">GX</span>
+    </div>
+    <div class="tb-spacer"></div>
+    <div class="tb-status" id="tb-status">SISTEMA OK</div>
+    <div class="tb-controls">
+      <button class="tb-btn" onclick="winCtrl('minimize')" title="Minimizar">&#x2212;</button>
+      <button class="tb-btn" onclick="winCtrl('maximize')" title="Maximizar">&#x25A1;</button>
+      <button class="tb-btn close" onclick="winCtrl('close')" title="Cerrar">&#x2715;</button>
+    </div>
+  </div>
+
+  <div class="accent-bar"></div>
+
+  <div id="main-layout">
+
+    <!-- SIDEBAR -->
+    <div id="sidebar">
+      <button class="sb-btn active" data-panel="home" title="Inicio" onclick="setPanel('home', this)">&#x2302;</button>
+      <button class="sb-btn" data-panel="browser" title="Navegador" onclick="setPanel('browser', this)">&#x1F310;</button>
+      <div class="sb-sep"></div>
+      <button class="sb-btn" data-panel="weather" title="Clima" onclick="setPanel('weather', this)">&#x2601;</button>
+      <button class="sb-btn" data-panel="mercados" title="Dólar & Cripto" onclick="setPanel('mercados', this)">&#x1F4B9;</button>
+      <button class="sb-btn" data-panel="music" title="Spotify" onclick="setPanel('music', this)">&#x266B;</button>
+      <div class="sb-sep"></div>
+      <button class="sb-btn" data-panel="productividad" title="Pomodoro & Calculadora" onclick="setPanel('productividad', this)">&#x26A1;</button>
+      <button class="sb-btn" data-panel="notes" title="Notas" onclick="setPanel('notes', this)">&#x1F4DD;</button>
+      <button class="sb-btn" data-panel="tasks" title="Tareas" onclick="setPanel('tasks', this)">&#x2713;</button>
+      <div class="sb-spacer"></div>
+      <div class="sb-sep"></div>
+      <button class="sb-btn" data-panel="settings" title="Configuración" onclick="setPanel('settings', this)">⚙</button>
+    </div>
+
+    <!-- CONTENT -->
+    <div id="content">
+
+      <!-- ── HOME ── -->
+      <div class="panel active" id="panel-home">
+
+        <div id="clock-block">
+          <div id="clock-display">
+            <span id="ch">00</span><span class="c-colon">:</span><span id="cm">00</span>
+          </div>
+          <div id="clock-secs">— <span id="cs">00</span>s —</div>
+          <div id="clock-date">LUNES, 1 DE ENERO DE 2025</div>
+        </div>
+
+        <div id="search-wrap">
+          <div class="search-label">búsqueda rápida</div>
+          <div id="search-bar">
+            <div id="engine-tag" onclick="cycleEngine()">GOOGLE</div>
+            <input id="search-input" type="text" placeholder="¿Adónde vamos hoy?" autocomplete="off" spellcheck="false">
+            <button id="search-go" onclick="doSearch()">IR ›</button>
+          </div>
+          <div id="engine-pills">
+            <span class="epill on" data-e="google">Google</span>
+            <span class="epill" data-e="bing">Bing</span>
+            <span class="epill" data-e="duckduckgo">DuckDuckGo</span>
+            <span class="epill" data-e="brave">Brave</span>
+            <span class="epill" data-e="ecosia">Ecosia</span>
+            <span class="epill" data-e="youtube">YouTube</span>
+          </div>
+        </div>
+
+        <div id="shortcuts-wrap">
+          <div class="section-label">accesos rápidos</div>
+          <div id="shortcuts-grid">
+            <div class="shortcut" onclick="goTo('https://youtube.com')">
+              <div class="sc-ico" style="background:rgba(255,40,40,0.1)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#ff4040"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.8 15.5V8.5l6.2 3.5-6.2 3.5z"/></svg>
+              </div>
+              <span class="sc-name">YouTube</span>
+            </div>
+            <div class="shortcut" onclick="goTo('https://twitch.tv')">
+              <div class="sc-ico" style="background:rgba(140,80,240,0.12)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#a855f7"><path d="M2.149 0L.521 4.478v16.522h5.98V24l4.308-2.999h3.459L21.497 12V0H2.149zm17.705 11.185l-3.46 3.422h-3.46l-3.024 2.996v-2.996H5.98V1.63h13.874v9.555zm-3.46-5.859v4.796h-1.633V5.326zm-4.478 0v4.796H10.28V5.326z"/></svg>
+              </div>
+              <span class="sc-name">Twitch</span>
+            </div>
+            <div class="shortcut" onclick="goTo('https://discord.com')">
+              <div class="sc-ico" style="background:rgba(100,120,240,0.12)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#7289da"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057c.002.022.015.043.03.056a19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+              </div>
+              <span class="sc-name">Discord</span>
+            </div>
+            <div class="shortcut" onclick="goTo('https://store.steampowered.com')">
+              <div class="sc-ico" style="background:rgba(60,140,200,0.1)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#4fc3f7"><path d="M11.979 0C5.678 0 .511 4.86.051 11.079l6.47 2.677a3.108 3.108 0 0 1 1.759-.54l2.96-4.292v-.06c0-2.364 1.924-4.288 4.288-4.288s4.287 1.924 4.287 4.288-1.923 4.288-4.287 4.288a4.27 4.27 0 0 1-.127-.005l-4.228 3.017c.006.097.01.196.01.294 0 1.77-1.43 3.2-3.2 3.2-1.55 0-2.85-1.1-3.15-2.56L.74 16.5C2.19 20.9 6.76 24 12 24c6.627 0 12-5.373 12-12S18.627 0 11.979 0zm-3.066 16.756a2.14 2.14 0 0 1-2.14 2.14 2.14 2.14 0 0 1-2.141-2.14 2.14 2.14 0 0 1 2.14-2.14c.374 0 .724.097 1.028.265l1.113-1.113zM16.526 7.866a2.86 2.86 0 1 0 0 5.719 2.86 2.86 0 0 0 0-5.719zm.003 4.574a1.714 1.714 0 1 1 0-3.429 1.714 1.714 0 0 1 0 3.429z"/></svg>
+              </div>
+              <span class="sc-name">Steam</span>
+            </div>
+            <div class="shortcut" onclick="goTo('https://open.spotify.com')">
+              <div class="sc-ico" style="background:rgba(30,210,90,0.1)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#1db954"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+              </div>
+              <span class="sc-name">Spotify</span>
+            </div>
+            <div class="shortcut" onclick="goTo('https://github.com')">
+              <div class="sc-ico" style="background:rgba(130,150,255,0.1)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#8899ff"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+              </div>
+              <span class="sc-name">GitHub</span>
+            </div>
+            <div class="shortcut" onclick="goTo('https://reddit.com')">
+              <div class="sc-ico" style="background:rgba(255,90,40,0.1)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#ff5722"><path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/></svg>
+              </div>
+              <span class="sc-name">Reddit</span>
+            </div>
+            <div class="shortcut" onclick="goTo('https://netflix.com')">
+              <div class="sc-ico" style="background:rgba(230,10,10,0.12)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#e50914"><rect x="5" y="2" width="4" height="20"/><rect x="15" y="2" width="4" height="20"/><polygon points="9,2 15,12 9,22" fill="#e50914"/></svg>
+              </div>
+              <span class="sc-name">Netflix</span>
+            </div>
+            <div class="shortcut" onclick="goTo('https://store.epicgames.com')">
+              <div class="sc-ico" style="background:rgba(255,180,40,0.08)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#f59e0b"><path d="M3.376.44L0 18.163l8.085 5.386L12 21.797l3.913 1.752 8.085-5.386L20.624.44zM7.816 13.756H5.977V8.208h1.839zm5.522 0H11.5V8.208h1.838zm5.285 0h-1.839V8.208h1.839z"/></svg>
+              </div>
+              <span class="sc-name">Epic Games</span>
+            </div>
+            <div class="shortcut" onclick="setPanel('music', document.querySelector('[data-panel=music]'))">
+              <div class="sc-ico" style="background:rgba(30,215,96,0.12)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#1db954"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+              </div>
+              <span class="sc-name">Spotify</span>
+            </div>
+            <div class="shortcut" onclick="setPanel('weather', document.querySelector('[data-panel=weather]'))">
+              <div class="sc-ico" style="background:rgba(80,160,255,0.1)">
+                <span style="font-size:22px;">&#x26C5;</span>
+              </div>
+              <span class="sc-name">Clima</span>
+            </div>
+            <div class="shortcut" onclick="setPanel('tasks', document.querySelector('[data-panel=tasks]'))">
+              <div class="sc-ico" style="background:rgba(232,0,30,0.08)">
+                <span style="font-size:22px;">&#x2713;</span>
+              </div>
+              <span class="sc-name">Tareas</span>
+            </div>
+          </div>
+        </div>
+
+      <!-- GX CONTROL WIDGET -->
+        <div id="gx-control">
+          <div class="gx-title">⚙ GX CONTROL</div>
+          <div class="gx-gauges">
+            <div class="gx-gauge">
+              <div class="gx-ring-wrap">
+                <canvas id="gauge-cpu" width="80" height="80"></canvas>
+                <div class="gx-ring-val"><span id="gx-cpu-val">—</span><span class="gx-ring-unit">%</span></div>
+              </div>
+              <div class="gx-gauge-name">CPU</div>
+            </div>
+            <div class="gx-gauge">
+              <div class="gx-ring-wrap">
+                <canvas id="gauge-ram" width="80" height="80"></canvas>
+                <div class="gx-ring-val"><span id="gx-ram-val">—</span><span class="gx-ring-unit">%</span></div>
+              </div>
+              <div class="gx-gauge-name">RAM</div>
+            </div>
+            <div class="gx-gauge">
+              <div class="gx-ring-wrap">
+                <canvas id="gauge-net" width="80" height="80"></canvas>
+                <div class="gx-ring-val"><span id="gx-net-val">—</span><span class="gx-ring-unit">Mbps</span></div>
+              </div>
+              <div class="gx-gauge-name">RED</div>
+            </div>
+            <div style="flex:1;min-width:140px;display:flex;flex-direction:column;gap:8px;justify-content:center;">
+              <div style="background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:10px 14px;">
+                <div style="font-family:var(--font-m);font-size:9px;color:var(--text3);letter-spacing:2px;margin-bottom:4px;">DÓLAR BLUE</div>
+                <div id="gx-dolar-val" style="font-family:var(--font-d);font-size:20px;font-weight:700;color:var(--red2);">$ —</div>
+              </div>
+              <div style="background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:10px 14px;">
+                <div style="font-family:var(--font-m);font-size:9px;color:var(--text3);letter-spacing:2px;margin-bottom:4px;">BTC</div>
+                <div id="gx-btc-val" style="font-family:var(--font-d);font-size:20px;font-weight:700;color:#f59e0b;">$ —</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /panel-home -->
+
+      <!-- ── MERCADOS ── -->
+      <div class="panel" id="panel-mercados">
+        <div class="panel-title" style="padding:24px 24px 0;">💹 Mercados</div>
+        <div style="padding:16px 24px 0;">
+          <div class="section-label">dólar argentina</div>
+          <div class="mercados-grid" id="dolar-grid">
+            <div class="mcard"><div class="mcard-label">💵 BLUE</div><div class="mcard-val" id="m-blue">$ —</div><div class="mcard-sub">Informal</div></div>
+            <div class="mcard"><div class="mcard-label">🏦 OFICIAL</div><div class="mcard-val" id="m-oficial">$ —</div><div class="mcard-sub">Banco Nación</div></div>
+            <div class="mcard"><div class="mcard-label">💳 TARJETA</div><div class="mcard-val" id="m-tarjeta">$ —</div><div class="mcard-sub">+60% imp.</div></div>
+            <div class="mcard"><div class="mcard-label">🤝 MEP</div><div class="mcard-val" id="m-mep">$ —</div><div class="mcard-sub">Bolsa</div></div>
+            <div class="mcard"><div class="mcard-label">🌐 CCL</div><div class="mcard-val" id="m-ccl">$ —</div><div class="mcard-sub">Cable</div></div>
+            <div class="mcard"><div class="mcard-label">₿ CRYPTO</div><div class="mcard-val" id="m-cripto">$ —</div><div class="mcard-sub">USDT/ARS</div></div>
+          </div>
+        </div>
+        <div style="padding:16px 24px 0;">
+          <div class="section-label">criptomonedas (USD)</div>
+          <div class="mercados-grid" id="cripto-grid">
+            <div class="mcard"><div class="mcard-label">₿ BITCOIN</div><div class="mcard-val" id="m-btc">$ —</div><div class="mcard-change" id="m-btc-ch">—</div></div>
+            <div class="mcard"><div class="mcard-label">⟠ ETHEREUM</div><div class="mcard-val" id="m-eth">$ —</div><div class="mcard-change" id="m-eth-ch">—</div></div>
+            <div class="mcard"><div class="mcard-label">◎ SOLANA</div><div class="mcard-val" id="m-sol">$ —</div><div class="mcard-change" id="m-sol-ch">—</div></div>
+            <div class="mcard"><div class="mcard-label">● BNB</div><div class="mcard-val" id="m-bnb">$ —</div><div class="mcard-change" id="m-bnb-ch">—</div></div>
+            <div class="mcard"><div class="mcard-label">◈ XRP</div><div class="mcard-val" id="m-xrp">$ —</div><div class="mcard-change" id="m-xrp-ch">—</div></div>
+            <div class="mcard"><div class="mcard-label">◉ USDT</div><div class="mcard-val" id="m-usdt">$ —</div><div class="mcard-change" id="m-usdt-ch">—</div></div>
+          </div>
+        </div>
+        <div style="padding:16px 24px 24px;">
+          <button class="mercados-refresh" onclick="loadMercados()">↻ ACTUALIZAR</button>
+        </div>
+      </div>
+
+      <!-- ── PRODUCTIVIDAD ── -->
+      <div class="panel" id="panel-productividad">
+        <div class="panel-title" style="padding:24px 24px 0;">⚡ Productividad</div>
+        <div style="padding:16px 24px 24px;" class="prod-grid">
+
+          <!-- POMODORO -->
+          <div class="prod-card">
+            <div class="prod-card-title">🍅 POMODORO</div>
+            <div id="pomo-display">25:00</div>
+            <div id="pomo-mode">FOCO</div>
+            <div id="pomo-progress-wrap"><div id="pomo-progress-fill" style="width:100%"></div></div>
+            <div class="pomo-btns" style="margin-top:14px;">
+              <button class="pomo-btn primary" id="pomo-start-btn" onclick="pomodoroToggle()">▶ INICIAR</button>
+              <button class="pomo-btn" onclick="pomodoroReset()">↺ RESET</button>
+              <button class="pomo-btn" onclick="pomodoroSkip()">⏭ SKIP</button>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <button class="pomo-btn" onclick="setPomoMode('focus',25)">🔴 25 min</button>
+              <button class="pomo-btn" onclick="setPomoMode('short',5)">🟢 5 min</button>
+              <button class="pomo-btn" onclick="setPomoMode('long',15)">🔵 15 min</button>
+            </div>
+            <div id="pomo-sessions" style="margin-top:10px;font-family:var(--font-m);font-size:10px;color:var(--text3);letter-spacing:2px;text-align:center;">SESIONES: 0</div>
+          </div>
+
+          <!-- CALCULADORA -->
+          <div class="prod-card">
+            <div class="prod-card-title">🔢 CALCULADORA</div>
+            <div id="calc-display">0</div>
+            <div id="calc-expr"></div>
+            <div class="calc-grid">
+              <button class="calc-btn fn" onclick="calcInput('C')">AC</button>
+              <button class="calc-btn fn" onclick="calcInput('±')">+/−</button>
+              <button class="calc-btn fn" onclick="calcInput('%')">%</button>
+              <button class="calc-btn op" onclick="calcInput('/')">÷</button>
+              <button class="calc-btn" onclick="calcInput('7')">7</button>
+              <button class="calc-btn" onclick="calcInput('8')">8</button>
+              <button class="calc-btn" onclick="calcInput('9')">9</button>
+              <button class="calc-btn op" onclick="calcInput('*')">×</button>
+              <button class="calc-btn" onclick="calcInput('4')">4</button>
+              <button class="calc-btn" onclick="calcInput('5')">5</button>
+              <button class="calc-btn" onclick="calcInput('6')">6</button>
+              <button class="calc-btn op" onclick="calcInput('-')">−</button>
+              <button class="calc-btn" onclick="calcInput('1')">1</button>
+              <button class="calc-btn" onclick="calcInput('2')">2</button>
+              <button class="calc-btn" onclick="calcInput('3')">3</button>
+              <button class="calc-btn op" onclick="calcInput('+')">+</button>
+              <button class="calc-btn span2" onclick="calcInput('0')">0</button>
+              <button class="calc-btn" onclick="calcInput('.')">.</button>
+              <button class="calc-btn eq" onclick="calcInput('=')">=</button>
+            </div>
+            <div class="calc-grid" style="margin-top:5px;">
+              <button class="calc-btn fn" style="font-size:12px;" onclick="calcInput('DEL')">⌫ DEL</button>
+              <button class="calc-btn fn" style="font-size:12px;" onclick="calcInput('sqrt')">√</button>
+              <button class="calc-btn fn" style="font-size:12px;" onclick="calcInput('sq')">x²</button>
+              <button class="calc-btn fn" style="font-size:12px;" onclick="calcInput('inv')">1/x</button>
+            </div>
+            <div id="calc-history"></div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ── WEATHER ── -->
+      <div class="panel" id="panel-weather">
+        <div class="panel-title">Clima en tiempo real</div>
+
+        <div id="weather-main">
+          <div class="wt-icon" id="wt-icon">⛅</div>
+          <div class="wt-info">
+            <div class="wt-city" id="wt-city">Morón, Buenos Aires</div>
+            <div class="wt-temp" id="wt-temp">—°C</div>
+            <div class="wt-desc" id="wt-desc">Cargando...</div>
+          </div>
+        </div>
+
+        <div id="weather-stats">
+          <div class="wstat">
+            <div class="wstat-label">HUMEDAD</div>
+            <div class="wstat-val" id="wt-humidity">—%</div>
+          </div>
+          <div class="wstat">
+            <div class="wstat-label">VIENTO</div>
+            <div class="wstat-val" id="wt-wind">— km/h</div>
+          </div>
+          <div class="wstat">
+            <div class="wstat-label">SENSACIÓN</div>
+            <div class="wstat-val" id="wt-feels">—°C</div>
+          </div>
+          <div class="wstat">
+            <div class="wstat-label">VISIBILIDAD</div>
+            <div class="wstat-val" id="wt-vis">— km</div>
+          </div>
+          <div class="wstat">
+            <div class="wstat-label">PRESIÓN</div>
+            <div class="wstat-val" id="wt-pressure">— hPa</div>
+          </div>
+          <div class="wstat">
+            <div class="wstat-label">UV INDEX</div>
+            <div class="wstat-val" id="wt-uv">—</div>
+          </div>
+        </div>
+
+        <div class="section-label">pronóstico 5 días</div>
+        <div id="weather-forecast">
+          <div class="wday"><div class="wday-name">HOY</div><div class="wday-ico">⛅</div><div class="wday-temp">14°C</div></div>
+          <div class="wday"><div class="wday-name">LUN</div><div class="wday-ico">🌧️</div><div class="wday-temp">11°C</div></div>
+          <div class="wday"><div class="wday-name">MAR</div><div class="wday-ico">☁️</div><div class="wday-temp">13°C</div></div>
+          <div class="wday"><div class="wday-name">MIÉ</div><div class="wday-ico">🌤️</div><div class="wday-temp">16°C</div></div>
+          <div class="wday"><div class="wday-name">JUE</div><div class="wday-ico">☀️</div><div class="wday-temp">19°C</div></div>
+        </div>
+
+        <button id="weather-refresh" onclick="loadWeather()">↻ ACTUALIZAR CLIMA</button>
+      </div>
+
+      <!-- ── MUSIC ── -->
+      <div class="panel" id="panel-music">
+        <div class="panel-title" style="padding:24px 24px 0;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#1db954" style="flex-shrink:0"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+          Música
+        </div>
+
+        <!-- Buscador / URL manual para Spotify o YouTube -->
+        <div style="padding:12px 24px 0;max-width:700px;">
+          <div style="font-family:var(--font-m);font-size:10px;color:var(--text3);letter-spacing:2px;margin-bottom:6px;">PEGAR URL DE SPOTIFY / YOUTUBE MUSIC</div>
+          <div style="display:flex;gap:6px;">
+            <input id="music-url-input" type="text" placeholder="https://open.spotify.com/playlist/... o https://music.youtube.com/..."
+              style="flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--font-m);font-size:11px;padding:8px 12px;outline:none;cursor:text;transition:border-color 0.2s;"
+              onfocus="this.style.borderColor='var(--red)'" onblur="this.style.borderColor='var(--border)'"
+              onkeydown="if(event.key==='Enter') loadMusicEmbed()">
+            <button onclick="loadMusicEmbed()"
+              style="background:var(--red);border:none;border-radius:6px;color:#fff;font-family:var(--font-d);font-size:12px;font-weight:700;letter-spacing:2px;padding:8px 16px;cursor:pointer;transition:opacity 0.15s;"
+              onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity='1'">CARGAR</button>
+            <button onclick="openMusicExternal()"
+              style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text2);font-family:var(--font-d);font-size:11px;padding:8px 12px;cursor:pointer;transition:all 0.15s;letter-spacing:1px;"
+              title="Abrir en el navegador interno"
+              onmouseover="this.style.borderColor='var(--red2)';this.style.color='var(--red2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">🌐 ABRIR</button>
+          </div>
+          <div style="font-family:var(--font-m);font-size:10px;color:var(--text3);margin-top:5px;letter-spacing:1px;">
+            💡 Abrí la canción/playlist en Spotify → compartir → copiar enlace → pegalo acá
+          </div>
+        </div>
+
+        <!-- Playlists predefinidas -->
+        <div style="padding:10px 24px 0;display:flex;gap:8px;flex-wrap:wrap;">
+          <button onclick="spotifyLoad('https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-family:var(--font-m);font-size:10px;letter-spacing:1px;padding:5px 12px;border-radius:4px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#1db954';this.style.color='#1db954'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">🔥 TOP HITS</button>
+          <button onclick="spotifyLoad('https://open.spotify.com/embed/playlist/37i9dQZF1DX0XUsuxWHRQd')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-family:var(--font-m);font-size:10px;letter-spacing:1px;padding:5px 12px;border-radius:4px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#1db954';this.style.color='#1db954'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">🎮 GAMING</button>
+          <button onclick="spotifyLoad('https://open.spotify.com/embed/playlist/37i9dQZF1DX4sWSpwq3LiO')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-family:var(--font-m);font-size:10px;letter-spacing:1px;padding:5px 12px;border-radius:4px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#1db954';this.style.color='#1db954'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">🎹 PIANO</button>
+          <button onclick="spotifyLoad('https://open.spotify.com/embed/playlist/37i9dQZF1DX8tZsk68tuDw')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-family:var(--font-m);font-size:10px;letter-spacing:1px;padding:5px 12px;border-radius:4px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#1db954';this.style.color='#1db954'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">🌙 CHILL</button>
+          <button onclick="spotifyLoad('https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-family:var(--font-m);font-size:10px;letter-spacing:1px;padding:5px 12px;border-radius:4px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='#1db954';this.style.color='#1db954'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">🔊 FOCUS</button>
+          <button onclick="goTo('https://open.spotify.com')" style="background:rgba(30,185,84,0.1);border:1px solid rgba(30,185,84,0.3);color:#1db954;font-family:var(--font-m);font-size:10px;letter-spacing:1px;padding:5px 12px;border-radius:4px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.background='rgba(30,185,84,0.2)'" onmouseout="this.style.background='rgba(30,185,84,0.1)'">↗ Abrir Spotify completo</button>
+        </div>
+
+        <div style="padding:10px 24px 24px;flex:1;display:flex;flex-direction:column;gap:12px;">
+          <iframe id="spotify-embed"
+            src="https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0"
+            width="100%" height="460" frameborder="0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy"
+            style="border-radius:12px;border:1px solid var(--border);max-width:700px;">
+          </iframe>
+          <p style="font-size:11px;color:var(--text3);font-family:var(--font-m);max-width:700px;">
+            ⚡ Spotify Free = reproducción aleatoria — Premium = control total. Para buscar canciones específicas usá "Abrir Spotify completo".
+          </p>
+        </div>
+      </div>
+
+      <!-- ── BROWSER ── -->
+      <div class="panel" id="panel-browser" style="padding:0;gap:0;">
+        <!-- TABS BAR -->
+        <div id="browser-tabs-bar">
+          <div class="btab active" id="btab-0" onclick="switchTab(0)">
+            <img class="btab-favicon" src="https://www.google.com/favicon.ico" onerror="this.style.display='none'">
+            <span class="btab-title" id="btab-title-0">Nueva pestaña</span>
+            <span class="btab-close" onclick="event.stopPropagation();closeTab(0)">✕</span>
+          </div>
+          <button class="btab-new" onclick="newTab()" title="Nueva pestaña">+</button>
+        </div>
+        <!-- NAV BAR -->
+        <div style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;">
+          <button onclick="browserNav('back')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:5px;width:28px;height:28px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;" title="Atrás">&#x2190;</button>
+          <button onclick="browserNav('forward')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:5px;width:28px;height:28px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;" title="Adelante">&#x2192;</button>
+          <button onclick="browserNav('reload')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:5px;width:28px;height:28px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;" title="Recargar">&#x21BB;</button>
+          <div style="flex:1;display:flex;align-items:center;background:var(--bg3);border:1px solid var(--border);border-radius:6px;overflow:hidden;transition:border-color 0.2s;">
+            <span style="padding:0 10px;font-family:var(--font-m);font-size:10px;color:var(--red);letter-spacing:1px;border-right:1px solid var(--border);height:30px;display:flex;align-items:center;white-space:nowrap;">NEXGX://</span>
+            <input id="url-bar" type="text" value="https://google.com" spellcheck="false" autocomplete="off"
+              style="flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:var(--font-m);font-size:12px;padding:0 10px;height:30px;cursor:text;"
+              onkeydown="if(event.key==='Enter') browserGo()">
+            <button onclick="browserGo()" style="background:var(--red);border:none;color:#000;font-family:var(--font-d);font-size:11px;font-weight:700;padding:0 14px;height:30px;cursor:pointer;letter-spacing:1px;transition:opacity 0.15s;" onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity='1'">IR</button>
+          </div>
+          <button onclick="browserQuick('https://google.com')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:5px;padding:0 10px;height:28px;cursor:pointer;font-family:var(--font-m);font-size:10px;letter-spacing:1px;transition:all 0.15s;">G</button>
+          <button onclick="browserQuick('https://youtube.com')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:5px;padding:0 10px;height:28px;cursor:pointer;font-family:var(--font-m);font-size:10px;letter-spacing:1px;transition:all 0.15s;">YT</button>
+          <button onclick="browserQuick('https://twitch.tv')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:5px;padding:0 10px;height:28px;cursor:pointer;font-family:var(--font-m);font-size:10px;letter-spacing:1px;transition:all 0.15s;">TTV</button>
+          <button onclick="browserQuick('https://reddit.com')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:5px;padding:0 10px;height:28px;cursor:pointer;font-family:var(--font-m);font-size:10px;letter-spacing:1px;transition:all 0.15s;">RDT</button>
+        </div>
+        <!-- WEBVIEWS -->
+        <div id="webviews-container" style="flex:1;position:relative;overflow:hidden;">
+          <webview id="wv-0" src="https://google.com"
+            style="position:absolute;inset:0;width:100%;height:100%;border:none;"
+            allowpopups
+            useragent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36">
+          </webview>
+        </div>
+      </div>
+
+      <!-- ── NOTES ── -->
+      <div class="panel" id="panel-notes">
+        <div class="panel-title">Notas</div>
+        <div id="notes-input-area">
+          <input id="note-title-input" type="text" placeholder="Título de la nota..." maxlength="80">
+          <textarea id="note-body-input" placeholder="Escribí tu nota acá..."></textarea>
+          <button id="note-add-btn" onclick="addNote()">+ GUARDAR NOTA</button>
+        </div>
+        <div class="section-label">notas guardadas</div>
+        <div id="notes-list">
+          <div id="notes-empty" style="display:none;">Sin notas. ¡Creá tu primera!</div>
+        </div>
+      </div>
+
+      <!-- ── TASKS ── -->
+      <div class="panel" id="panel-tasks">
+        <div class="panel-title">Tareas</div>
+        <div id="task-add-row">
+          <input id="task-input" type="text" placeholder="Nueva tarea..." maxlength="120">
+          <button id="task-add-btn" onclick="addTask()">+ AGREGAR</button>
+        </div>
+        <div id="task-progress-bar"><div id="task-progress-fill"></div></div>
+        <div id="task-progress-label">0 de 0 completadas</div>
+        <div class="task-section-title">tareas pendientes</div>
+        <div id="tasks-list">
+        </div>
+      </div>
+
+    <!-- ── SETTINGS ── -->
+      <div class="panel" id="panel-settings">
+        <div class="panel-title">⚙ Configuración</div>
+
+        <!-- Temas predefinidos -->
+        <div class="settings-section">
+          <div class="settings-section-title">🎨 TEMA DE COLOR</div>
+          <div class="theme-presets">
+            <div class="theme-preset active" id="preset-red"
+              style="background:rgba(232,0,30,0.15);border-color:rgba(232,0,30,0.5);color:#ff3355;"
+              onclick="applyThemePreset('red')">
+              🔴 GX RED
+            </div>
+            <div class="theme-preset" id="preset-cyan"
+              style="background:rgba(0,220,255,0.1);border-color:rgba(0,220,255,0.3);color:#00dcff;"
+              onclick="applyThemePreset('cyan')">
+              🔵 CYBER CYAN
+            </div>
+            <div class="theme-preset" id="preset-purple"
+              style="background:rgba(180,0,255,0.12);border-color:rgba(180,0,255,0.3);color:#cc44ff;"
+              onclick="applyThemePreset('purple')">
+              🟣 NEON PURPLE
+            </div>
+            <div class="theme-preset" id="preset-green"
+              style="background:rgba(0,255,100,0.1);border-color:rgba(0,255,100,0.3);color:#00ff64;"
+              onclick="applyThemePreset('green')">
+              🟢 MATRIX
+            </div>
+            <div class="theme-preset" id="preset-orange"
+              style="background:rgba(255,140,0,0.1);border-color:rgba(255,140,0,0.3);color:#ff8c00;"
+              onclick="applyThemePreset('orange')">
+              🟠 FIRE
+            </div>
+            <div class="theme-preset" id="preset-gold"
+              style="background:rgba(255,215,0,0.1);border-color:rgba(255,215,0,0.3);color:#ffd700;"
+              onclick="applyThemePreset('gold')">
+              🟡 GOLD
+            </div>
+          </div>
+
+          <!-- Color personalizado -->
+          <div class="settings-section-title" style="margin-top:4px;">🖌 COLOR PERSONALIZADO</div>
+          <div class="color-row">
+            <label>COLOR PRINCIPAL</label>
+            <input type="color" id="cfg-color-main" value="#e8001e" oninput="previewColor(this.value)">
+            <span style="font-family:var(--font-m);font-size:10px;color:var(--text2);" id="cfg-color-hex">#e8001e</span>
+          </div>
+          <div class="color-row">
+            <label>FONDO BASE</label>
+            <input type="color" id="cfg-color-bg" value="#09060a" oninput="previewBg(this.value)">
+          </div>
+          <div class="color-row">
+            <label>OPACIDAD BRILLO</label>
+            <input type="range" id="cfg-glow" min="0" max="60" value="25" oninput="previewGlow(this.value)">
+            <span style="font-family:var(--font-m);font-size:10px;color:var(--text2);width:30px;" id="cfg-glow-val">25%</span>
+          </div>
+          <button class="settings-apply" onclick="saveTheme()">✓ APLICAR Y GUARDAR</button>
+          <div class="settings-note">Los cambios se guardan automáticamente en localStorage.</div>
+        </div>
+
+        <!-- Info de versión -->
+        <div class="settings-section">
+          <div class="settings-section-title">ℹ SISTEMA</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-m);font-size:11px;">
+              <span style="color:var(--text3);letter-spacing:1px;">VERSIÓN</span>
+              <span style="color:var(--text2);">NEXGX v2.0.0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-m);font-size:11px;">
+              <span style="color:var(--text3);letter-spacing:1px;">MOTOR</span>
+              <span style="color:var(--text2);">Electron + Chromium</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-m);font-size:11px;">
+              <span style="color:var(--text3);letter-spacing:1px;">UBICACIÓN</span>
+              <span style="color:var(--text2);">Morón, Buenos Aires 🇦🇷</span>
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button onclick="localStorage.clear();location.reload()"
+              style="background:rgba(255,50,50,0.1);border:1px solid rgba(255,50,50,0.3);color:#ff5555;font-family:var(--font-d);font-size:11px;font-weight:600;padding:8px 14px;border-radius:6px;cursor:pointer;transition:all 0.15s;letter-spacing:1px;"
+              onmouseover="this.style.background='rgba(255,50,50,0.2)'" onmouseout="this.style.background='rgba(255,50,50,0.1)'">
+              ⚠ RESETEAR TODO
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main-layout -->
+
+  <!-- STATUS BAR -->
+  <div id="statusbar">
+    <div class="sb-item"><div class="sb-dot"></div>NEXGX BROWSER</div>
+    <div class="sb-item" id="sb-weather-mini">&#x26C5; Cargando clima...</div>
+    <div class="sb-item" id="sb-tasks-mini">&#x2713; 0 tareas</div>
+    <div class="sb-spacer"></div>
+    <div class="sb-version">v1.0.0 — MORÓN, AR</div>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+// ═══════════════════════════════════════════
+// WINDOW CONTROLS
+// ═══════════════════════════════════════════
+function winCtrl(action) {
+  if (window.electronAPI) {
+    if (action === 'minimize') window.electronAPI.minimize();
+    else if (action === 'maximize') window.electronAPI.maximize();
+    else if (action === 'close') window.electronAPI.close();
+  }
+}
+
+// ═══════════════════════════════════════════
+// PANELS
+// ═══════════════════════════════════════════
+function setPanel(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sb-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  const sbBtn = document.querySelector(`.sb-btn[data-panel="${id}"]`);
+  if (sbBtn) sbBtn.classList.add('active');
+}
+
+// ═══════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════
+const DAYS = ['DOMINGO','LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBADO'];
+const MONTHS = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('ch').textContent = h;
+  document.getElementById('cm').textContent = m;
+  document.getElementById('cs').textContent = s;
+  document.getElementById('clock-date').textContent =
+    `${DAYS[now.getDay()]}, ${now.getDate()} DE ${MONTHS[now.getMonth()]} DE ${now.getFullYear()}`;
+  const hr = now.getHours();
+  const status = hr >= 5 && hr < 12 ? 'MAÑANA' : hr >= 12 && hr < 19 ? 'TARDE' : 'NOCHE';
+  document.getElementById('tb-status').textContent = `SISTEMA OK — ${status}`;
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// ═══════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════
+const ENGINES = {
+  google: q => `https://www.google.com/search?q=${encodeURIComponent(q)}`,
+  bing: q => `https://www.bing.com/search?q=${encodeURIComponent(q)}`,
+  duckduckgo: q => `https://duckduckgo.com/?q=${encodeURIComponent(q)}`,
+  brave: q => `https://search.brave.com/search?q=${encodeURIComponent(q)}`,
+  ecosia: q => `https://www.ecosia.org/search?q=${encodeURIComponent(q)}`,
+  youtube: q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`
+};
+let currentEngine = 'google';
+const engineList = Object.keys(ENGINES);
+
+function doSearch() {
+  const q = document.getElementById('search-input').value.trim();
+  if (!q) return;
+  const url = ENGINES[currentEngine](q);
+  document.getElementById('search-input').value = '';
+  goTo(url);
+}
+
+// ═══════════════════════════════════════════
+// BROWSER — PESTAÑAS MÚLTIPLES
+// ═══════════════════════════════════════════
+let tabs = [{ id: 0, url: 'https://google.com', title: 'Nueva pestaña' }];
+let activeTab = 0;
+let tabCounter = 1;
+
+function getActiveWV() {
+  return document.getElementById('wv-' + activeTab);
+}
+
+function goTo(url) {
+  setPanel('browser', document.querySelector('[data-panel="browser"]'));
+  const wv = getActiveWV();
+  if (wv) { wv.src = url; document.getElementById('url-bar').value = url; }
+  else { window.open(url, '_blank'); }
+}
+
+function browserGo() {
+  let url = document.getElementById('url-bar').value.trim();
+  if (!url) return;
+  if (!url.startsWith('http')) {
+    url = (!url.includes('.') || url.includes(' '))
+      ? 'https://www.google.com/search?q=' + encodeURIComponent(url)
+      : 'https://' + url;
+  }
+  document.getElementById('url-bar').value = url;
+  const wv = getActiveWV();
+  if (wv) wv.src = url;
+}
+
+function browserNav(action) {
+  const wv = getActiveWV();
+  if (!wv) return;
+  if (action === 'back' && wv.canGoBack()) wv.goBack();
+  else if (action === 'forward' && wv.canGoForward()) wv.goForward();
+  else if (action === 'reload') wv.reload();
+}
+
+function browserQuick(url) {
+  document.getElementById('url-bar').value = url;
+  const wv = getActiveWV();
+  if (wv) wv.src = url;
+}
+
+function newTab(url = 'https://google.com') {
+  const id = tabCounter++;
+  tabs.push({ id, url, title: 'Nueva pestaña' });
+  // Crear webview
+  const container = document.getElementById('webviews-container');
+  const wv = document.createElement('webview');
+  wv.id = 'wv-' + id;
+  wv.src = url;
+  wv.setAttribute('allowpopups', '');
+  wv.setAttribute('useragent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+  wv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:none;display:none;';
+  container.appendChild(wv);
+  bindWebview(wv, id);
+  // Crear tab
+  const bar = document.getElementById('browser-tabs-bar');
+  const newBtn = bar.querySelector('.btab-new');
+  const tab = document.createElement('div');
+  tab.className = 'btab';
+  tab.id = 'btab-' + id;
+  tab.innerHTML = `<img class="btab-favicon" src="https://www.google.com/favicon.ico" onerror="this.style.display='none'"><span class="btab-title" id="btab-title-${id}">Nueva pestaña</span><span class="btab-close" onclick="event.stopPropagation();closeTab(${id})">✕</span>`;
+  tab.onclick = () => switchTab(id);
+  bar.insertBefore(tab, newBtn);
+  switchTab(id);
+}
+
+function switchTab(id) {
+  activeTab = id;
+  document.querySelectorAll('.btab').forEach(t => t.classList.remove('active'));
+  const tabEl = document.getElementById('btab-' + id);
+  if (tabEl) tabEl.classList.add('active');
+  // Usar visibility/zIndex en vez de display para que Electron no destruya el webview
+  document.querySelectorAll('#webviews-container webview').forEach(wv => {
+    wv.style.visibility = 'hidden';
+    wv.style.pointerEvents = 'none';
+    wv.style.zIndex = '0';
+  });
+  const wv = document.getElementById('wv-' + id);
+  if (wv) {
+    wv.style.visibility = 'visible';
+    wv.style.pointerEvents = 'auto';
+    wv.style.zIndex = '1';
+    // Actualizar barra de URL con la URL actual del webview
+    try { document.getElementById('url-bar').value = wv.getURL ? wv.getURL() : (wv.src || ''); } catch(e) {}
+  }
+}
+
+function closeTab(id) {
+  if (tabs.length <= 1) return; // no cerrar la última
+  tabs = tabs.filter(t => t.id !== id);
+  const wv = document.getElementById('wv-' + id);
+  if (wv) wv.remove();
+  const tabEl = document.getElementById('btab-' + id);
+  if (tabEl) tabEl.remove();
+  if (activeTab === id) switchTab(tabs[tabs.length - 1].id);
+}
+
+function bindWebview(wv, id) {
+  wv.addEventListener('did-navigate', e => {
+    if (activeTab === id) document.getElementById('url-bar').value = e.url;
+    const titleEl = document.getElementById('btab-title-' + id);
+    if (titleEl) {
+      try { const u = new URL(e.url); titleEl.textContent = u.hostname.replace('www.',''); } catch(x){}
+    }
+    try {
+      const favicon = document.querySelector('#btab-' + id + ' .btab-favicon');
+      if (favicon) favicon.src = new URL(e.url).origin + '/favicon.ico';
+    } catch(x){}
+  });
+  wv.addEventListener('did-navigate-in-page', e => {
+    if (activeTab === id) document.getElementById('url-bar').value = e.url;
+  });
+}
+
+// Bind inicial + mostrar pestaña 0
+document.addEventListener('DOMContentLoaded', () => {
+  const wv = document.getElementById('wv-0');
+  if (wv) {
+    bindWebview(wv, 0);
+    // Forzar visibilidad del webview inicial
+    wv.style.visibility = 'visible';
+    wv.style.pointerEvents = 'auto';
+    wv.style.zIndex = '1';
+  }
+  switchTab(0);
+});
+
+// ═══════════════════════════════════════════
+// GX CONTROL — CPU / RAM / RED (simulado)
+// ═══════════════════════════════════════════
+function drawGauge(canvasId, pct, color) {
+  const c = document.getElementById(canvasId);
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const cx = 40, cy = 40, r = 32, lw = 6;
+  ctx.clearRect(0, 0, 80, 80);
+  // bg ring
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0.75*Math.PI, 2.25*Math.PI);
+  ctx.strokeStyle = 'rgba(0,255,136,0.08)'; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.stroke();
+  // value ring
+  const end = 0.75*Math.PI + (pct/100) * 1.5*Math.PI;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0.75*Math.PI, end);
+  ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.stroke();
+}
+
+let gxCpu = 20, gxRam = 40, gxNet = 5;
+function updateGX() {
+  // Simulación realista — en Electron no hay acceso directo a CPU sin módulo nativo
+  gxCpu = Math.max(5, Math.min(95, gxCpu + (Math.random()-0.5)*8));
+  gxRam = Math.max(20, Math.min(90, gxRam + (Math.random()-0.5)*3));
+  gxNet = Math.max(0, Math.min(100, gxNet + (Math.random()-0.5)*10));
+  const cpuPct = Math.round(gxCpu);
+  const ramPct = Math.round(gxRam);
+  const netVal = Math.round(gxNet);
+  document.getElementById('gx-cpu-val').textContent = cpuPct;
+  document.getElementById('gx-ram-val').textContent = ramPct;
+  document.getElementById('gx-net-val').textContent = netVal;
+  const cpuColor = cpuPct > 80 ? '#ff4466' : cpuPct > 60 ? '#f59e0b' : '#00ff88';
+  const ramColor = ramPct > 80 ? '#ff4466' : ramPct > 60 ? '#f59e0b' : '#00ff88';
+  drawGauge('gauge-cpu', cpuPct, cpuColor);
+  drawGauge('gauge-ram', ramPct, ramColor);
+  drawGauge('gauge-net', Math.min(netVal, 100), '#4fc3f7');
+}
+updateGX();
+setInterval(updateGX, 2000);
+
+// ═══════════════════════════════════════════
+// MERCADOS — DÓLAR & CRIPTO
+// ═══════════════════════════════════════════
+async function loadMercados() {
+  // Dólar (bluelytics.com.ar — API pública sin key)
+  try {
+    const r = await fetch('https://api.bluelytics.com.ar/v2/latest');
+    const d = await r.json();
+    const blue = d.blue?.value_sell;
+    const oficial = d.oficial?.value_sell;
+    if (blue) {
+      document.getElementById('m-blue').textContent = '$ ' + Math.round(blue);
+      document.getElementById('gx-dolar-val').textContent = '$ ' + Math.round(blue);
+    }
+    if (oficial) {
+      document.getElementById('m-oficial').textContent = '$ ' + Math.round(oficial);
+      document.getElementById('m-tarjeta').textContent = '$ ' + Math.round(oficial * 1.6);
+    }
+    if (d.blue_euro) {
+      document.getElementById('m-mep').textContent = '$ ' + Math.round(d.blue_euro.value_sell || 0);
+    }
+    if (d.oficial_euro) {
+      document.getElementById('m-ccl').textContent = '$ ' + Math.round(d.oficial_euro.value_sell || 0);
+    }
+  } catch(e) {
+    document.getElementById('m-blue').textContent = 'Sin datos';
+  }
+  // Cripto USDT/ARS via binance P2P proxy (cryptoya)
+  try {
+    const r2 = await fetch('https://criptoya.com/api/usdt/ars/1');
+    const d2 = await r2.json();
+    const vals = Object.values(d2).map(x => x.totalAsk || x.ask).filter(Boolean);
+    if (vals.length) {
+      const avg = Math.round(vals.reduce((a,b)=>a+b,0)/vals.length);
+      document.getElementById('m-cripto').textContent = '$ ' + avg;
+    }
+  } catch(e) {}
+  // Cripto USD via CoinGecko (sin key)
+  try {
+    const r3 = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,binancecoin,ripple,tether&vs_currencies=usd&include_24hr_change=true');
+    const d3 = await r3.json();
+    const fmt = (v) => v >= 1000 ? '$' + (v/1000).toFixed(1) + 'k' : '$' + v.toFixed(2);
+    const fmtCh = (c) => (c >= 0 ? '▲ +' : '▼ ') + Math.abs(c).toFixed(2) + '%';
+    if (d3.bitcoin) {
+      document.getElementById('m-btc').textContent = fmt(d3.bitcoin.usd);
+      document.getElementById('m-btc-ch').textContent = fmtCh(d3.bitcoin.usd_24h_change);
+      document.getElementById('m-btc-ch').className = 'mcard-change ' + (d3.bitcoin.usd_24h_change >= 0 ? 'up' : 'down');
+      document.getElementById('gx-btc-val').textContent = fmt(d3.bitcoin.usd);
+    }
+    if (d3.ethereum) {
+      document.getElementById('m-eth').textContent = fmt(d3.ethereum.usd);
+      document.getElementById('m-eth-ch').textContent = fmtCh(d3.ethereum.usd_24h_change);
+      document.getElementById('m-eth-ch').className = 'mcard-change ' + (d3.ethereum.usd_24h_change >= 0 ? 'up' : 'down');
+    }
+    if (d3.solana) {
+      document.getElementById('m-sol').textContent = fmt(d3.solana.usd);
+      document.getElementById('m-sol-ch').textContent = fmtCh(d3.solana.usd_24h_change);
+      document.getElementById('m-sol-ch').className = 'mcard-change ' + (d3.solana.usd_24h_change >= 0 ? 'up' : 'down');
+    }
+    if (d3.binancecoin) {
+      document.getElementById('m-bnb').textContent = fmt(d3.binancecoin.usd);
+      document.getElementById('m-bnb-ch').textContent = fmtCh(d3.binancecoin.usd_24h_change);
+      document.getElementById('m-bnb-ch').className = 'mcard-change ' + (d3.binancecoin.usd_24h_change >= 0 ? 'up' : 'down');
+    }
+    if (d3.ripple) {
+      document.getElementById('m-xrp').textContent = fmt(d3.ripple.usd);
+      document.getElementById('m-xrp-ch').textContent = fmtCh(d3.ripple.usd_24h_change);
+      document.getElementById('m-xrp-ch').className = 'mcard-change ' + (d3.ripple.usd_24h_change >= 0 ? 'up' : 'down');
+    }
+    if (d3.tether) {
+      document.getElementById('m-usdt').textContent = fmt(d3.tether.usd);
+      document.getElementById('m-usdt-ch').textContent = fmtCh(d3.tether.usd_24h_change);
+      document.getElementById('m-usdt-ch').className = 'mcard-change ' + (d3.tether.usd_24h_change >= 0 ? 'up' : 'down');
+    }
+  } catch(e) {}
+}
+loadMercados();
+setInterval(loadMercados, 60000);
+
+// ═══════════════════════════════════════════
+// POMODORO
+// ═══════════════════════════════════════════
+let pomoRunning = false, pomoInterval = null;
+let pomoTotal = 25*60, pomoCur = 25*60, pomoSessions = 0;
+let pomoModeName = 'FOCO';
+
+function setPomoMode(mode, mins) {
+  pomoCur = pomoTotal = mins * 60;
+  pomoModeName = mode === 'focus' ? 'FOCO' : mode === 'short' ? 'DESCANSO CORTO' : 'DESCANSO LARGO';
+  pomoRunning = false; clearInterval(pomoInterval);
+  document.getElementById('pomo-start-btn').textContent = '▶ INICIAR';
+  document.getElementById('pomo-mode').textContent = pomoModeName;
+  updatePomoDisplay();
+}
+function updatePomoDisplay() {
+  const m = Math.floor(pomoCur/60), s = pomoCur%60;
+  document.getElementById('pomo-display').textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  document.getElementById('pomo-progress-fill').style.width = (pomoCur/pomoTotal*100) + '%';
+}
+function pomodoroToggle() {
+  pomoRunning = !pomoRunning;
+  document.getElementById('pomo-start-btn').textContent = pomoRunning ? '⏸ PAUSAR' : '▶ REANUDAR';
+  if (pomoRunning) {
+    pomoInterval = setInterval(() => {
+      pomoCur--;
+      updatePomoDisplay();
+      if (pomoCur <= 0) {
+        clearInterval(pomoInterval); pomoRunning = false;
+        if (pomoModeName === 'FOCO') pomoSessions++;
+        document.getElementById('pomo-sessions').textContent = 'SESIONES: ' + pomoSessions;
+        document.getElementById('pomo-start-btn').textContent = '▶ INICIAR';
+        // Notificación
+        if (window.Notification && Notification.permission === 'granted') {
+          new Notification('NEXGX Pomodoro', { body: pomoModeName === 'FOCO' ? '¡Tiempo de descanso!' : '¡Hora de volver al foco!' });
+        }
+      }
+    }, 1000);
+  } else { clearInterval(pomoInterval); }
+}
+function pomodoroReset() {
+  clearInterval(pomoInterval); pomoRunning = false;
+  pomoCur = pomoTotal;
+  document.getElementById('pomo-start-btn').textContent = '▶ INICIAR';
+  updatePomoDisplay();
+}
+function pomodoroSkip() { pomoCur = 0; clearInterval(pomoInterval); pomoRunning = false; updatePomoDisplay(); }
+if (window.Notification && Notification.permission !== 'granted') Notification.requestPermission();
+
+// ═══════════════════════════════════════════
+// CALCULADORA
+// ═══════════════════════════════════════════
+let calcExpr = '', calcResult = '0', calcHistory = [];
+function calcInput(key) {
+  if (key === 'C') { calcExpr = ''; calcResult = '0'; }
+  else if (key === '=') {
+    try {
+      const res = Function('"use strict";return(' + calcExpr.replace(/×/g,'*').replace(/÷/g,'/') + ')')();
+      if (isFinite(res)) {
+        calcHistory.unshift(calcExpr + ' = ' + res);
+        if (calcHistory.length > 10) calcHistory.pop();
+        calcResult = String(parseFloat(res.toFixed(10)));
+        document.getElementById('calc-expr').textContent = calcExpr + ' =';
+        calcExpr = calcResult;
+      }
+    } catch(e) { calcResult = 'ERROR'; calcExpr = ''; }
+  }
+  else if (key === '±') {
+    if (calcExpr) calcExpr = calcExpr.startsWith('-') ? calcExpr.slice(1) : '-' + calcExpr;
+  }
+  else if (key === '%') {
+    try { const v = parseFloat(calcExpr); calcExpr = String(v/100); } catch(e){}
+  }
+  else if (key === 'DEL') {
+    calcExpr = calcExpr.slice(0,-1) || '0';
+    calcResult = calcExpr === '0' ? '0' : calcExpr;
+  }
+  else if (key === 'sqrt') {
+    try { const v = parseFloat(calcExpr); if (v >= 0) { calcExpr = String(Math.sqrt(v)); calcResult = calcExpr; } } catch(e){}
+  }
+  else if (key === 'sq') {
+    try { const v = parseFloat(calcExpr); calcExpr = String(v*v); calcResult = calcExpr; } catch(e){}
+  }
+  else if (key === 'inv') {
+    try { const v = parseFloat(calcExpr); if (v !== 0) { calcExpr = String(1/v); calcResult = calcExpr; } } catch(e){}
+  }
+  else { if (calcResult !== '0' && !'+-*/'.includes(key) && calcExpr === calcResult) calcExpr = ''; calcExpr += key; }
+  if (key !== '=') { try { const v = Function('"use strict";return(' + calcExpr + ')')(); calcResult = isFinite(v) ? String(parseFloat(v.toFixed(10))) : calcExpr; } catch(e){ calcResult = calcExpr; } }
+  document.getElementById('calc-display').textContent = calcResult || '0';
+  if (key !== '=') document.getElementById('calc-expr').textContent = calcExpr;
+  // historial
+  const hist = document.getElementById('calc-history');
+  hist.innerHTML = calcHistory.map(h => `<div class="calc-hist-item" onclick="calcLoadHistory('${h}')">${h}</div>`).join('');
+}
+function calcLoadHistory(entry) {
+  const parts = entry.split(' = ');
+  if (parts[1]) { calcExpr = parts[1]; calcResult = parts[1]; document.getElementById('calc-display').textContent = parts[1]; }
+}
+
+// ═══════════════════════════════════════════
+// SETTINGS — Personalización de colores
+// ═══════════════════════════════════════════
+const THEME_PRESETS = {
+  red:    { main: '#e8001e', main2: '#ff3355', bg: '#09060a' },
+  cyan:   { main: '#00dcff', main2: '#44eeff', bg: '#040a0c' },
+  purple: { main: '#cc00ff', main2: '#dd44ff', bg: '#080510' },
+  green:  { main: '#00ff64', main2: '#33ff88', bg: '#030a05' },
+  orange: { main: '#ff8c00', main2: '#ffaa33', bg: '#0a0700' },
+  gold:   { main: '#ffd700', main2: '#ffe455', bg: '#0a0900' },
+};
+
+function applyThemePreset(preset) {
+  const t = THEME_PRESETS[preset]; if (!t) return;
+  document.querySelectorAll('.theme-preset').forEach(el => el.classList.remove('active'));
+  const btn = document.getElementById('preset-' + preset);
+  if (btn) btn.classList.add('active');
+  applyColors(t.main, t.main2, t.bg, 25);
+  document.getElementById('cfg-color-main').value = t.main;
+  document.getElementById('cfg-color-bg').value = t.bg;
+  document.getElementById('cfg-color-hex').textContent = t.main;
+  localStorage.setItem('nexgx_theme', JSON.stringify({ main: t.main, main2: t.main2, bg: t.bg, glow: 25 }));
+}
+
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return `${r},${g},${b}`;
+}
+
+function lightenHex(hex, pct) {
+  let r = parseInt(hex.slice(1,3),16);
+  let g = parseInt(hex.slice(3,5),16);
+  let b = parseInt(hex.slice(5,7),16);
+  r = Math.min(255, r + Math.round((255-r)*pct));
+  g = Math.min(255, g + Math.round((255-g)*pct));
+  b = Math.min(255, b + Math.round((255-b)*pct));
+  return '#' + [r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+function darkenHex(hex, pct) {
+  let r = parseInt(hex.slice(1,3),16);
+  let g = parseInt(hex.slice(3,5),16);
+  let b = parseInt(hex.slice(5,7),16);
+  r = Math.max(0, Math.round(r*(1-pct)));
+  g = Math.max(0, Math.round(g*(1-pct)));
+  b = Math.max(0, Math.round(b*(1-pct)));
+  return '#' + [r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+function applyColors(main, main2, bg, glowPct) {
+  const rgb = hexToRgb(main);
+  const bgDark = bg;
+  const bg2 = lightenHex(bg, 0.08);
+  const bg3 = lightenHex(bg, 0.14);
+  const bg4 = lightenHex(bg, 0.22);
+  const glow = glowPct / 100;
+  const root = document.documentElement;
+  root.style.setProperty('--red', main);
+  root.style.setProperty('--red2', main2 || lightenHex(main, 0.2));
+  root.style.setProperty('--red-dim', `rgba(${rgb},0.10)`);
+  root.style.setProperty('--red-glow', `rgba(${rgb},${glow})`);
+  root.style.setProperty('--bg', bgDark);
+  root.style.setProperty('--bg2', bg2);
+  root.style.setProperty('--bg3', bg3);
+  root.style.setProperty('--bg4', bg4);
+  root.style.setProperty('--border', `rgba(${rgb},0.16)`);
+  root.style.setProperty('--border2', `rgba(${rgb},0.45)`);
+  // texto derivado del bg
+  const textRgb = '245,221,224';
+  root.style.setProperty('--text', `rgb(${textRgb})`);
+}
+
+function previewColor(val) {
+  document.getElementById('cfg-color-hex').textContent = val;
+  const bg = document.getElementById('cfg-color-bg').value;
+  const glow = parseInt(document.getElementById('cfg-glow').value);
+  applyColors(val, lightenHex(val, 0.2), bg, glow);
+}
+function previewBg(val) {
+  const main = document.getElementById('cfg-color-main').value;
+  const glow = parseInt(document.getElementById('cfg-glow').value);
+  applyColors(main, lightenHex(main, 0.2), val, glow);
+}
+function previewGlow(val) {
+  document.getElementById('cfg-glow-val').textContent = val + '%';
+  const main = document.getElementById('cfg-color-main').value;
+  const bg = document.getElementById('cfg-color-bg').value;
+  applyColors(main, lightenHex(main, 0.2), bg, parseInt(val));
+}
+
+function saveTheme() {
+  const main = document.getElementById('cfg-color-main').value;
+  const bg   = document.getElementById('cfg-color-bg').value;
+  const glow = parseInt(document.getElementById('cfg-glow').value);
+  const main2 = lightenHex(main, 0.2);
+  applyColors(main, main2, bg, glow);
+  localStorage.setItem('nexgx_theme', JSON.stringify({ main, main2, bg, glow }));
+  document.getElementById('cfg-color-hex').textContent = main;
+}
+
+// Cargar tema guardado al inicio
+(function loadSavedTheme() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('nexgx_theme') || 'null');
+    if (saved) {
+      applyColors(saved.main, saved.main2, saved.bg, saved.glow ?? 25);
+      if (document.getElementById('cfg-color-main')) {
+        document.getElementById('cfg-color-main').value = saved.main;
+        document.getElementById('cfg-color-bg').value = saved.bg;
+        document.getElementById('cfg-glow').value = saved.glow ?? 25;
+        document.getElementById('cfg-color-hex').textContent = saved.main;
+        document.getElementById('cfg-glow-val').textContent = (saved.glow ?? 25) + '%';
+      }
+    }
+  } catch(e) {}
+})();
+
+function cycleEngine() {
+  const idx = engineList.indexOf(currentEngine);
+  currentEngine = engineList[(idx + 1) % engineList.length];
+  document.getElementById('engine-tag').textContent = currentEngine.toUpperCase();
+  document.querySelectorAll('.epill').forEach(p => {
+    p.classList.toggle('on', p.dataset.e === currentEngine);
+  });
+}
+
+document.querySelectorAll('.epill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    currentEngine = pill.dataset.e;
+    document.getElementById('engine-tag').textContent = currentEngine.toUpperCase();
+    document.querySelectorAll('.epill').forEach(p => p.classList.remove('on'));
+    pill.classList.add('on');
+  });
+});
+
+document.getElementById('search-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+});
+
+// ═══════════════════════════════════════════
+// WEATHER (Open-Meteo — sin API key)
+// ═══════════════════════════════════════════
+const WX_CODES = {
+  0:'☀️ Despejado', 1:'🌤️ Mayormente despejado', 2:'⛅ Parcialmente nublado',
+  3:'☁️ Nublado', 45:'🌫️ Niebla', 48:'🌫️ Niebla con escarcha',
+  51:'🌦️ Llovizna leve', 53:'🌦️ Llovizna moderada', 55:'🌧️ Llovizna densa',
+  61:'🌧️ Lluvia leve', 63:'🌧️ Lluvia moderada', 65:'🌧️ Lluvia fuerte',
+  71:'❄️ Nieve leve', 73:'❄️ Nieve moderada', 75:'❄️ Nieve fuerte',
+  80:'🌧️ Chubascos', 81:'⛈️ Chubascos fuertes', 95:'⛈️ Tormenta',
+  99:'⛈️ Tormenta con granizo'
+};
+const WX_ICONS = {
+  0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',
+  51:'🌦️',53:'🌦️',55:'🌧️',61:'🌧️',63:'🌧️',65:'🌧️',
+  71:'❄️',80:'🌧️',81:'⛈️',95:'⛈️',99:'⛈️'
+};
+
+async function loadWeather() {
+  try {
+    document.getElementById('wt-desc').textContent = 'Actualizando...';
+    // Morón, Buenos Aires: lat=-34.65, lon=-58.62
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=-34.65&longitude=-58.62&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,surface_pressure,visibility&wind_speed_unit=kmh&timezone=America/Argentina/Buenos_Aires';
+    const res = await fetch(url);
+    const data = await res.json();
+    const c = data.current;
+    const code = c.weather_code;
+    document.getElementById('wt-temp').textContent = `${Math.round(c.temperature_2m)}°C`;
+    document.getElementById('wt-desc').textContent = WX_CODES[code] || 'Variable';
+    document.getElementById('wt-icon').textContent = WX_ICONS[code] || '🌡️';
+    document.getElementById('wt-humidity').textContent = `${c.relative_humidity_2m}%`;
+    document.getElementById('wt-wind').textContent = `${Math.round(c.wind_speed_10m)} km/h`;
+    document.getElementById('wt-feels').textContent = `${Math.round(c.apparent_temperature)}°C`;
+    document.getElementById('wt-vis').textContent = c.visibility ? `${(c.visibility/1000).toFixed(0)} km` : '—';
+    document.getElementById('wt-pressure').textContent = `${Math.round(c.surface_pressure)} hPa`;
+    document.getElementById('wt-uv').textContent = '—';
+    document.getElementById('sb-weather-mini').textContent = `${WX_ICONS[code]} ${Math.round(c.temperature_2m)}°C — ${(WX_CODES[code]||'').split(' ').slice(1).join(' ')}`;
+  } catch(e) {
+    document.getElementById('wt-desc').textContent = 'Sin conexión';
+    document.getElementById('sb-weather-mini').textContent = '⛅ Sin datos';
+  }
+}
+loadWeather();
+
+// ═══════════════════════════════════════════
+// MUSIC — Spotify / YouTube Music
+// ═══════════════════════════════════════════
+function spotifyLoad(url) {
+  const iframe = document.getElementById('spotify-embed');
+  if (iframe) iframe.src = url + '?utm_source=generator&theme=0';
+}
+
+function loadMusicEmbed() {
+  let raw = (document.getElementById('music-url-input').value || '').trim();
+  if (!raw) return;
+
+  // Convertir URL pública de Spotify → embed
+  // open.spotify.com/track/ID  →  open.spotify.com/embed/track/ID
+  if (raw.includes('open.spotify.com') && !raw.includes('/embed/')) {
+    raw = raw.replace('open.spotify.com/', 'open.spotify.com/embed/');
+    // Limpiar query strings innecesarios
+    raw = raw.split('?')[0];
+  }
+
+  // YouTube Music → YouTube embed
+  if (raw.includes('music.youtube.com/watch')) {
+    const vParam = new URL(raw).searchParams.get('v');
+    if (vParam) raw = 'https://www.youtube.com/embed/' + vParam;
+  } else if (raw.includes('youtube.com/watch')) {
+    const vParam = new URL(raw).searchParams.get('v');
+    if (vParam) raw = 'https://www.youtube.com/embed/' + vParam + '?autoplay=1';
+  }
+
+  const iframe = document.getElementById('spotify-embed');
+  if (iframe) {
+    iframe.src = raw.includes('spotify') ? raw + '?utm_source=generator&theme=0' : raw;
+  }
+}
+
+function openMusicExternal() {
+  const raw = (document.getElementById('music-url-input').value || '').trim();
+  if (raw) goTo(raw);
+}
+
+// ═══════════════════════════════════════════
+// NOTES (localStorage)
+// ═══════════════════════════════════════════
+let notes = JSON.parse(localStorage.getItem('nexgx_notes') || '[]');
+
+function saveNotes() { localStorage.setItem('nexgx_notes', JSON.stringify(notes)); }
+
+function renderNotes() {
+  const list = document.getElementById('notes-list');
+  list.querySelectorAll('.note-card').forEach(n => n.remove());
+  const empty = document.getElementById('notes-empty');
+  if (notes.length === 0) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  [...notes].reverse().forEach((n, ri) => {
+    const i = notes.length - 1 - ri;
+    const card = document.createElement('div');
+    card.className = 'note-card';
+    card.innerHTML = `
+      <div class="note-card-title">${escHtml(n.title || 'Sin título')}</div>
+      <div class="note-card-body">${escHtml(n.body)}</div>
+      <div class="note-card-time">${n.time}</div>
+      <button class="note-del" onclick="deleteNote(${i})">✕</button>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function addNote() {
+  const title = document.getElementById('note-title-input').value.trim();
+  const body = document.getElementById('note-body-input').value.trim();
+  if (!body) return;
+  const now = new Date();
+  notes.push({ title, body, time: now.toLocaleString('es-AR') });
+  saveNotes(); renderNotes();
+  document.getElementById('note-title-input').value = '';
+  document.getElementById('note-body-input').value = '';
+}
+
+function deleteNote(i) {
+  notes.splice(i, 1);
+  saveNotes(); renderNotes();
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+document.getElementById('note-body-input').addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Enter') addNote();
+});
+renderNotes();
+
+// ═══════════════════════════════════════════
+// TASKS (localStorage)
+// ═══════════════════════════════════════════
+let tasks = JSON.parse(localStorage.getItem('nexgx_tasks') || '[]');
+
+function saveTasks() { localStorage.setItem('nexgx_tasks', JSON.stringify(tasks)); }
+
+function renderTasks() {
+  const list = document.getElementById('tasks-list');
+  list.innerHTML = '';
+  tasks.forEach((t, i) => {
+    const el = document.createElement('div');
+    el.className = 'task-item' + (t.done ? ' done' : '');
+    el.innerHTML = `
+      <div class="task-cb">${t.done ? '✓' : ''}</div>
+      <span class="task-text">${escHtml(t.text)}</span>
+      <button class="task-del" onclick="event.stopPropagation();deleteTask(${i})">✕</button>
+    `;
+    el.addEventListener('click', () => toggleTask(i));
+    list.appendChild(el);
+  });
+  const done = tasks.filter(t => t.done).length;
+  const total = tasks.length;
+  const pct = total ? (done / total * 100) : 0;
+  document.getElementById('task-progress-fill').style.width = pct + '%';
+  document.getElementById('task-progress-label').textContent = `${done} de ${total} completadas`;
+  document.getElementById('sb-tasks-mini').textContent = `✓ ${done}/${total} tareas`;
+}
+
+function addTask() {
+  const text = document.getElementById('task-input').value.trim();
+  if (!text) return;
+  tasks.push({ text, done: false });
+  saveTasks(); renderTasks();
+  document.getElementById('task-input').value = '';
+}
+
+function toggleTask(i) { tasks[i].done = !tasks[i].done; saveTasks(); renderTasks(); }
+function deleteTask(i) { tasks.splice(i, 1); saveTasks(); renderTasks(); }
+
+document.getElementById('task-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addTask();
+});
+renderTasks();
+</script>
+
+</body>
+</html>
